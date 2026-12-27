@@ -1,7 +1,18 @@
 # Smart Parking System
 
+[![tests](https://github.com/souhail-elbettachi/SmartParking_System/actions/workflows/tests.yml/badge.svg)](https://github.com/souhail-elbettachi/SmartParking_System/actions/workflows/tests.yml)
+
 Application Django de gestion d'un parking : plan des places par zone, entrées et sorties
 de véhicules, calcul du prix et ticket PDF.
+
+![Tableau de bord et plan des places (données fictives)](docs/images/tableau-de-bord.png)
+
+<details>
+<summary>Page de paiement</summary>
+
+![Page de paiement](docs/images/paiement.png)
+
+</details>
 
 ## Fonctionnalités
 
