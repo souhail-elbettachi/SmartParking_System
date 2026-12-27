@@ -1,0 +1,82 @@
+{% extends 'management/base.html' %}
+
+{% block title %}Historique | Smart Parking{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+    <div>
+        <h2 style="font-weight: 800; color: #1e293b; margin: 0;">📋 Historique Complet</h2>
+        <p style="color: #64748b; margin: 5px 0 0 0;">Consultez et exportez les rapports de stationnement</p>
+    </div>
+    <button onclick="window.print()" class="btn-print">
+        <i class="fas fa-file-pdf"></i> Imprimer le Rapport
+    </button>
+</div>
+
+<div class="search-filter">
+    <input type="text" id="historySearch" class="filter-input" placeholder="Rechercher une plaque..." onkeyup="filterHistory()">
+</div>
+
+<div class="history-card">
+    <table class="history-table" id="historyTable">
+        <thead>
+            <tr>
+                <th>Plaque</th>
+                <th>Emplacement</th>
+                <th>Entrée</th>
+                <th>Sortie</th>
+                <th>Statut</th>
+                <th>Montant</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for session in sessions %}
+            <tr class="history-row">
+                <td><span class="plate-badge">{{ session.vehicle.plate_number }}</span></td>
+                <td>
+                    <div style="font-weight: 700;">{{ session.slot.slot_number }}</div>
+                    <div style="font-size: 11px; color: #64748b;">{{ session.slot.zone.name }}</div>
+                </td>
+                <td style="font-size: 13px;">{{ session.entry_time|date:"d M Y" }}<br><small>{{ session.entry_time|date:"H:i" }}</small></td>
+                <td style="font-size: 13px;">
+                    {% if session.exit_time %}
+                        {{ session.exit_time|date:"d M Y" }}<br><small>{{ session.exit_time|date:"H:i" }}</small>
+                    {% else %}
+                        <span style="color: #94a3b8;">--:--</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if session.exit_time %}
+                        <span class="status-badge status-completed">Terminé</span>
+                    {% else %}
+                        <span class="status-badge status-progress">En cours</span>
+                    {% endif %}
+                </td>
+                <td style="font-weight: 800; color: {% if session.exit_time %}#10b981{% else %}#94a3b8{% endif %};">
+                    {{ session.total_price }} DH
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" style="padding: 40px; text-align: center; color: #64748b;">
+                    <i class="fas fa-folder-open" style="font-size: 2rem; display: block; margin-bottom: 10px; opacity: 0.3;"></i>
+                    Aucun enregistrement trouvé.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+    function filterHistory() {
+        let input = document.getElementById('historySearch').value.toUpperCase();
+        let rows = document.querySelectorAll('.history-row');
+
+        rows.forEach(row => {
+            let plate = row.querySelector('.plate-badge').innerText.toUpperCase();
+            row.style.display = plate.includes(input) ? "" : "none";
+        });
+    }
+</script>
+{% endblock %}

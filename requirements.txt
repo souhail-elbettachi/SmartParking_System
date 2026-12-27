@@ -1,0 +1,4 @@
+Django>=6.0,<6.2
+reportlab>=4.2
+qrcode>=7.4
+Pillow>=10

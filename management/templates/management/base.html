@@ -1,0 +1,35 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Smart Parking{% endblock %}</title>
+    
+    <link rel="stylesheet" href="{% static 'management/css/style.css' %}">
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <header class="navbar">
+        <div class="nav-brand">🅿️ SmartPark System</div>
+        <nav class="nav-links">
+    <a href="{% url 'dashboard' %}">Tableau de bord</a>
+    <a href="{% url 'check_in' %}" style="color: #2ecc71; font-weight: bold;">+ Entrée</a>
+    <a href="{% url 'history' %}">Historique</a>
+    <a href="/admin/">Admin</a>
+</nav>
+        <div class="user-info">
+            <span>Bienvenue, <strong>{{ user.username|default:"agent" }}</strong></span>
+        </div>
+    </header>
+
+    <div class="container">
+        {% for message in messages %}<div class="alert alert-{{ message.tags }}">{{ message }}</div>{% endfor %}
+        {% block content %}
+        {% endblock %}
+    </div>
+
+</body>
+</html>

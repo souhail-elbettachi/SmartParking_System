@@ -1,0 +1,42 @@
+{% extends 'management/base.html' %}
+
+{% block title %}Entrée Véhicule | Smart Parking{% endblock %}
+
+{% block content %}
+<div class="entry-card">
+    <h2 style="text-align: center; color: #1e293b; margin-bottom: 5px;">🚗 Enregistrement Entrée</h2>
+    <p style="text-align: center; color: #64748b; margin-bottom: 25px;">Saisissez les informations du véhicule</p>
+    
+    <hr style="border: 0; border-top: 1px solid #f1f5f9; margin-bottom: 25px;">
+
+    <form method="post">
+        {% csrf_token %}
+        
+        {% if form.non_field_errors %}
+            <div class="error-text" style="margin-bottom: 15px;">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        {% for field in form %}
+            <div class="form-group">
+                <label class="form-label">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}
+                    {% for error in field.errors %}
+                        <p class="error-text">{{ error }}</p>
+                    {% endfor %}
+                {% endif %}
+            </div>
+        {% endfor %}
+
+        <button type="submit" class="btn-submit">
+            Confirmer l'Entrée
+        </button>
+        
+        <a href="{% url 'dashboard' %}" style="display: block; text-align: center; margin-top: 20px; color: #94a3b8; text-decoration: none; font-size: 14px; font-weight: 600;">
+            ⬅️ Retour au tableau de bord
+        </a>
+    </form>
+</div>
+{% endblock %}

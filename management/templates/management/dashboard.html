@@ -1,0 +1,330 @@
+{% extends 'management/base.html' %}
+
+{% block title %}Dashboard | Smart Parking System{% endblock %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+<style>
+    :root {
+        --primary: #4f46e5;
+        --primary-hover: #4338ca;
+        --bg-asphalt: #1e293b;
+        --road-color: #0f172a;
+        --line-color: rgba(255, 255, 255, 0.2);
+        --accent-yellow: #f59e0b;
+        --success-green: #10b981;
+        --danger-red: #ef4444;
+        --text-main: #1e293b;
+        --text-muted: #64748b;
+    }
+
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: var(--text-main); }
+    
+    .dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+    .top-overview { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; margin-bottom: 32px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .stat-card { background: white; padding: 24px; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); border-top: 4px solid var(--primary); transition: transform 0.2s; }
+    .stat-val { font-size: 2rem; font-weight: 800; margin-top: 8px; }
+
+    .chart-container { background: white; padding: 20px; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: space-between; }
+
+    /* --- BARRE DE RECHERCHE AMÉLIORÉE --- */
+    .search-container { 
+        position: relative; 
+        margin-bottom: 30px; 
+    }
+
+    .search-container i { 
+        position: absolute; 
+        left: 20px; 
+        top: 50%; 
+        transform: translateY(-50%); 
+        color: var(--primary); 
+        font-size: 1.1rem;
+        transition: all 0.3s ease;
+        z-index: 10;
+        pointer-events: none;
+    }
+
+    .search-bar { 
+        width: 100%; 
+        padding: 18px 25px 18px 55px; 
+        border-radius: 16px; 
+        border: 2px solid transparent; 
+        background: white;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.04), 0 4px 6px -2px rgba(0, 0, 0, 0.02);
+        outline: none; 
+        box-sizing: border-box; 
+        font-size: 1rem;
+        font-weight: 500;
+        color: var(--text-main);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .search-bar:hover {
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08);
+        transform: translateY(-2px);
+    }
+
+    .search-bar:focus { 
+        border-color: var(--primary);
+        box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1);
+    }
+
+    .search-bar:focus + i {
+        transform: translateY(-50%) scale(1.2);
+    }
+
+    /* --- PLAN INTERACTIF --- */
+    #plan-section { display: none; background: var(--bg-asphalt); padding: 40px; border-radius: 24px; margin-bottom: 30px; box-shadow: inset 0 2px 10px rgba(0,0,0,0.5); }
+    
+    .plan-legend { display: flex; gap: 20px; justify-content: center; margin-bottom: 25px; background: rgba(255,255,255,0.05); padding: 12px; border-radius: 12px; }
+    .legend-item { display: flex; align-items: center; gap: 8px; color: white; font-size: 0.85rem; font-weight: 500; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+
+    .parking-layout { display: grid; grid-template-areas: "nord nord nord" "ouest route est" "sud sud sud"; grid-template-columns: 1fr 150px 1fr; gap: 20px; }
+    
+    .slot { 
+        width: 42px; height: 62px; border: 2px solid var(--line-color); border-radius: 8px; 
+        display: flex; flex-direction: column; align-items: center; justify-content: center; 
+        font-size: 11px; font-weight: 700; color: white; cursor: pointer; 
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative;
+    }
+    .slot.side { width: 72px; height: 42px; }
+    .slot:hover { transform: translateY(-5px) scale(1.05); border-color: white; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.4); z-index: 10; }
+    
+    .available { background: rgba(16, 185, 129, 0.1); color: var(--success-green); border-color: var(--success-green); }
+    .occupied { background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%); border-color: #f87171; }
+    .search-highlight { box-shadow: 0 0 25px var(--accent-yellow) !important; border-color: var(--accent-yellow) !important; transform: scale(1.2) !important; z-index: 50; }
+
+    .road { grid-area: route; background: var(--road-color); display: flex; align-items: center; justify-content: center; min-height: 350px; border-left: 2px dashed var(--line-color); border-right: 2px dashed var(--line-color); }
+    
+    .nord-zone { grid-area: nord; display: flex; justify-content: center; gap: 12px; padding: 15px; border-bottom: 2px solid var(--line-color); }
+    .sud-zone { grid-area: sud; display: flex; justify-content: center; gap: 12px; padding: 15px; border-top: 2px solid var(--line-color); }
+    .ouest-zone { grid-area: ouest; display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+    .est-zone { grid-area: est; display: flex; flex-direction: column; gap: 10px; }
+
+    .vehicle-row:hover { background-color: #f1f5f9; cursor: pointer; }
+</style>
+
+<div id="slotModal" style="display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.85); align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+    <div style="background: white; padding: 30px; border-radius: 24px; width: 340px; text-align: center; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);">
+        <div id="m-icon" style="font-size: 3.5rem; margin-bottom: 15px;"></div>
+        <h3 id="m-title" style="margin: 0; font-weight: 800; font-size: 1.5rem;">Place</h3>
+        <p id="m-zone" style="color: var(--text-muted); margin: 5px 0 25px; font-weight: 500;"></p>
+        <div id="m-vehicle-box" style="display:none; padding:20px; background:#f8fafc; border: 1px solid #e2e8f0; border-radius:16px; text-align: left; margin-bottom: 25px;">
+            <small style="color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em;">VÉHICULE</small>
+            <p id="m-plate" style="font-weight: 800; font-size: 1.4rem; margin: 4px 0 15px; font-family: 'Courier New', monospace; color: var(--primary);"></p>
+            <small style="color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em;">HEURE D'ENTRÉE</small>
+            <p id="m-time" style="font-weight: 600; margin: 4px 0 0; font-size: 1.1rem;"></p>
+        </div>
+        <button onclick="closeModal()" style="width:100%; padding:14px; background:var(--bg-asphalt); color:white; border:none; border-radius:12px; cursor:pointer; font-weight: 600; transition: opacity 0.2s;">Fermer</button>
+    </div>
+</div>
+
+<div class="dashboard-header">
+    <div>
+        <h2 style="margin:0; font-weight: 800;">Tableau de Bord</h2>
+        <p style="color: var(--text-muted); margin:0;">Gestion du flux en temps réel</p>
+    </div>
+    <div style="text-align: right;">
+        <strong style="color: var(--primary); font-size: 1.4rem; font-weight: 800;">{{ today|date:"H:i" }}</strong><br>
+        <small style="font-weight: 600; color: var(--text-muted);">{{ today|date:"d F Y" }}</small>
+    </div>
+</div>
+
+<div class="top-overview">
+    <div class="stats-grid">
+        <div class="stat-card">
+            <small style="font-weight:700; color: var(--text-muted);">CAPACITÉ</small>
+            <div class="stat-val">{{ total_slots }}</div>
+        </div>
+        <div class="stat-card" style="border-color: var(--success-green);">
+            <small style="font-weight:700; color: var(--success-green);">DISPONIBLES</small>
+            <div class="stat-val">{{ available_slots }}</div>
+        </div>
+        <div class="stat-card" style="border-color: var(--danger-red);">
+            <small style="font-weight:700; color: var(--danger-red);">OCCUPÉES</small>
+            <div class="stat-val">{{ occupied_slots }}</div>
+        </div>
+    </div>
+    <div class="chart-container">
+        <div style="width: 35%;"><canvas id="occupancyChart"></canvas></div>
+        <div style="width: 60%; height: 140px;"><canvas id="zonesChart"></canvas></div>
+    </div>
+</div>
+
+<div class="search-container">
+    <input type="text" id="plateSearch" class="search-bar" placeholder="Rechercher une plaque (ex: 1234...) ou une place (ex: A1)..." onkeyup="liveSearch()">
+    <i class="fas fa-search"></i>
+</div>
+
+<button class="toggle-btn" onclick="togglePlan()" style="background:var(--primary); color:white; width:100%; padding:16px; border-radius:14px; border:none; cursor:pointer; font-weight:700; margin-bottom:25px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);">
+    <i class="fas fa-map-marked-alt" style="margin-right: 8px;"></i> Afficher / Masquer le Plan interactif
+</button>
+
+<div id="plan-section">
+    <div class="plan-legend">
+        <div class="legend-item"><span class="dot" style="background: var(--success-green);"></span> Libre</div>
+        <div class="legend-item"><span class="dot" style="background: var(--danger-red);"></span> Occupé</div>
+        <div class="legend-item"><span class="dot" style="background: var(--accent-yellow);"></span> Sélection</div>
+    </div>
+
+    <div class="parking-layout">
+        <div class="nord-zone">
+            {% for slot in all_slots %}{% if "A" in slot.slot_number %}
+                <div class="slot {% if slot.status == 'available' %}available{% else %}occupied{% endif %}" 
+                     id="slot-{{ slot.slot_number }}" onclick="openSlot('{{ slot.slot_number }}', '{{ slot.status }}', 'Zone Nord (A)')"
+                     {% for s in recent_sessions %}{% if s.slot_id == slot.id %}data-p="{{ s.vehicle.plate_number }}" data-t="{{ s.entry_time|date:'H:i' }}"{% endif %}{% endfor %}>
+                    {{ slot.slot_number }}
+                    {% if slot.status == 'occupied' %}<span style="font-size: 10px; margin-top: 2px;">🚗</span>{% endif %}
+                </div>
+            {% endif %}{% endfor %}
+        </div>
+
+        <div class="ouest-zone">
+            {% for slot in all_slots %}{% if "B" in slot.slot_number %}
+                <div class="slot side {% if slot.status == 'available' %}available{% else %}occupied{% endif %}" 
+                     id="slot-{{ slot.slot_number }}" onclick="openSlot('{{ slot.slot_number }}', '{{ slot.status }}', 'Zone Ouest (B)')"
+                     {% for s in recent_sessions %}{% if s.slot_id == slot.id %}data-p="{{ s.vehicle.plate_number }}" data-t="{{ s.entry_time|date:'H:i' }}"{% endif %}{% endfor %}>
+                    {{ slot.slot_number }}
+                </div>
+            {% endif %}{% endfor %}
+        </div>
+
+        <div class="road">
+            <div style="color:white; opacity:0.15; transform:rotate(-90deg); font-weight:900; font-size: 2rem; letter-spacing: 0.5em;">PARKING</div>
+        </div>
+
+        <div class="est-zone">
+            {% for slot in all_slots %}{% if "C" in slot.slot_number %}
+                <div class="slot side {% if slot.status == 'available' %}available{% else %}occupied{% endif %}" 
+                     id="slot-{{ slot.slot_number }}" onclick="openSlot('{{ slot.slot_number }}', '{{ slot.status }}', 'Zone Est (C)')"
+                     {% for s in recent_sessions %}{% if s.slot_id == slot.id %}data-p="{{ s.vehicle.plate_number }}" data-t="{{ s.entry_time|date:'H:i' }}"{% endif %}{% endfor %}>
+                    {{ slot.slot_number }}
+                </div>
+            {% endif %}{% endfor %}
+        </div>
+
+        <div class="sud-zone">
+            {% for slot in all_slots %}{% if "D" in slot.slot_number %}
+                <div class="slot {% if slot.status == 'available' %}available{% else %}occupied{% endif %}" 
+                     id="slot-{{ slot.slot_number }}" onclick="openSlot('{{ slot.slot_number }}', '{{ slot.status }}', 'Zone Sud (D)')"
+                     {% for s in recent_sessions %}{% if s.slot_id == slot.id %}data-p="{{ s.vehicle.plate_number }}" data-t="{{ s.entry_time|date:'H:i' }}"{% endif %}{% endfor %}>
+                    {{ slot.slot_number }}
+                    {% if slot.status == 'occupied' %}<span style="font-size: 10px; margin-top: 2px;">🚗</span>{% endif %}
+                </div>
+            {% endif %}{% endfor %}
+        </div>
+    </div>
+</div>
+
+<div style="background:white; border-radius:20px; overflow:hidden; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05); border: 1px solid #f1f5f9;">
+    <table style="width:100%; border-collapse: collapse;">
+        <thead style="background:#f8fafc;">
+            <tr>
+                <th style="padding:18px 20px; text-align:left; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em;">Véhicule</th>
+                <th style="padding:18px 20px; text-align:left; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em;">Emplacement</th>
+                <th style="padding:18px 20px; text-align:left; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em;">Arrivée</th>
+                <th style="padding:18px 20px; text-align:center; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em;">Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for session in recent_sessions %}
+            <tr class="vehicle-row" data-plate="{{ session.vehicle.plate_number|upper }}" onclick="focusOnSlot('{{ session.slot.slot_number }}')">
+                <td style="padding:18px 20px;">
+                    <span style="background:#f1f5f9; padding:6px 12px; border-radius:8px; font-family:monospace; font-weight: 700; border: 1px solid #e2e8f0;">{{ session.vehicle.plate_number }}</span>
+                </td>
+                <td style="padding:18px 20px; font-weight:700; color:var(--primary);">{{ session.slot.slot_number }}</td>
+                <td style="padding:18px 20px; font-weight:500;">{{ session.entry_time|date:"H:i" }}</td>
+                <td style="padding:18px 20px; text-align:center;">
+                    <a href="{% url 'checkout_vehicle' session.id %}" onclick="event.stopPropagation();" style="background:var(--success-green); color:white; padding:8px 16px; border-radius:10px; text-decoration:none; font-size:0.8rem; font-weight:700;">Sortie</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" style="padding:40px; text-align:center; color:var(--text-muted);">Aucun véhicule garé actuellement.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{{ zones_labels|json_script:'zones-labels' }}
+{{ zones_occupees|json_script:'zones-occupees' }}
+<script>
+    function togglePlan() {
+        const sec = document.getElementById('plan-section');
+        sec.style.display = (sec.style.display === 'none' || sec.style.display === '') ? 'block' : 'none';
+    }
+
+    function focusOnSlot(num) {
+        const plan = document.getElementById('plan-section');
+        plan.style.display = 'block';
+        const target = document.getElementById('slot-' + num);
+        if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.add('search-highlight');
+            setTimeout(() => target.classList.remove('search-highlight'), 3000);
+        }
+    }
+
+    function liveSearch() {
+        let input = document.getElementById('plateSearch').value.toUpperCase();
+        let rows = document.querySelectorAll('.vehicle-row');
+        let slots = document.querySelectorAll('.slot');
+        slots.forEach(s => s.classList.remove('search-highlight'));
+
+        rows.forEach(row => {
+            let plate = row.getAttribute('data-plate');
+            let slotNum = row.cells[1].innerText.trim();
+            if (plate.includes(input) || slotNum.includes(input)) {
+                row.style.display = "";
+                if (input.length > 0) {
+                    let target = document.getElementById('slot-' + slotNum);
+                    if (target) target.classList.add('search-highlight');
+                }
+            } else { row.style.display = "none"; }
+        });
+    }
+
+    function openSlot(num, status, zone) {
+        const el = document.getElementById('slot-' + num);
+        document.getElementById('m-title').innerText = "Place " + num;
+        document.getElementById('m-zone').innerText = zone;
+        const vBox = document.getElementById('m-vehicle-box');
+        
+        if(status === 'available') {
+            document.getElementById('m-icon').innerHTML = "🟢";
+            vBox.style.display = "none";
+        } else {
+            document.getElementById('m-icon').innerHTML = "🚗";
+            document.getElementById('m-plate').innerText = el.getAttribute('data-p') || "Inconnu";
+            document.getElementById('m-time').innerText = el.getAttribute('data-t') || "--:--";
+            vBox.style.display = "block";
+        }
+        document.getElementById('slotModal').style.display = "flex";
+    }
+
+    function closeModal() { document.getElementById('slotModal').style.display = "none"; }
+
+    new Chart(document.getElementById('zonesChart'), {
+        type: 'bar',
+        data: {
+            labels: JSON.parse(document.getElementById('zones-labels').textContent),
+            datasets: [{ data: JSON.parse(document.getElementById('zones-occupees').textContent), backgroundColor: '#6366f1', borderRadius: 8 }]
+        },
+        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+    });
+
+    new Chart(document.getElementById('occupancyChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Libre', 'Occupé'],
+            datasets: [{ data: [{{ available_slots }}, {{ occupied_slots }}], backgroundColor: ['#10b981', '#ef4444'], borderWidth: 0 }]
+        },
+        options: { cutout: '75%', plugins: { legend: { display: false } } }
+    });
+</script>
+{% endblock %}
