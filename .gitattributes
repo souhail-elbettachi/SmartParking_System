@@ -1,0 +1,3 @@
+# Les gabarits ne comptent pas dans la langue principale affichée par GitHub
+*.html linguist-detectable=false
+*.css linguist-detectable=false
