@@ -4,3 +4,11 @@ __pycache__/
 db.sqlite3
 .env
 staticfiles/
+
+# Secrets et bases locales
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.sqlite3
